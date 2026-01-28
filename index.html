@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>VN Read Aloud - Teacher Self-Reflection</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .phone-frame {
+            max-width: 420px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 32px;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.15);
+            overflow: hidden;
+            border: 8px solid #1a1a1a;
+            min-height: 700px;
+        }
+        .status-bar { background: #1a1a1a; color: white; padding: 8px 20px; font-size: 12px; display: flex; justify-content: space-between; }
+        .screen { display: none; flex-direction: column; height: calc(100% - 28px); }
+        .screen.active { display: flex; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .header { background: linear-gradient(135deg, #2E7D32 0%, #66BB6A 100%); color: white; padding: 16px 20px; position: relative; }
+        .header-small { padding: 14px 20px; }
+        .header h1 { font-size: 18px; font-weight: 600; }
+        .header-with-back { display: flex; align-items: center; gap: 12px; }
+        .back-btn { background: rgba(255,255,255,0.2); border: none; color: white; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 18px; }
+        .stats-bar { display: flex; justify-content: space-between; padding: 8px 16px; background: linear-gradient(90deg, #FFF8E1, #FFFDE7); border-bottom: 1px solid #FFE082; }
+        .stat-item { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+        .stat-item.xp { color: #7B1FA2; }
+        .stat-item.streak { color: #E65100; }
+        .stat-item.level { color: #1565C0; }
+        .step-indicator { display: flex; justify-content: center; gap: 8px; padding: 12px; background: #F5F5F5; }
+        .step-dot { width: 10px; height: 10px; border-radius: 50%; background: #E0E0E0; transition: all 0.3s; }
+        .step-dot.active { background: #43A047; transform: scale(1.3); }
+        .step-dot.completed { background: #A5D6A7; }
+        .session-info { background: linear-gradient(90deg, #E8F5E9, #F1F8E9); padding: 12px 20px; border-bottom: 1px solid #C8E6C9; font-size: 13px; }
+        .session-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .session-info-item { display: flex; gap: 6px; }
+        .session-info-label { color: #666; }
+        .session-info-value { color: #2E7D32; font-weight: 500; }
+        .content { flex: 1; overflow-y: auto; padding: 16px; }
+        .section-header { background: linear-gradient(90deg, #E8F5E9, #fff); padding: 10px 16px; margin: 0 -16px 12px -16px; font-size: 13px; font-weight: 600; color: #2E7D32; text-transform: uppercase; letter-spacing: 0.5px; border-left: 4px solid #43A047; }
+        .indicator-card { background: white; border: 2px solid #E8F5E9; border-radius: 16px; margin-bottom: 12px; overflow: hidden; transition: all 0.3s ease; }
+        .indicator-card.completed-yes { border-color: #66BB6A; box-shadow: 0 4px 12px rgba(102, 187, 106, 0.2); }
+        .indicator-card.completed-no { border-color: #AED581; }
+        .indicator-header { padding: 14px; display: flex; gap: 12px; align-items: flex-start; }
+        .indicator-number { background: linear-gradient(135deg, #43A047, #66BB6A); color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+        .indicator-text { font-size: 14px; line-height: 1.45; color: #333; flex: 1; }
+        .response-buttons { display: flex; gap: 10px; padding: 0 14px 14px 14px; }
+        .response-btn { flex: 1; padding: 10px 8px; border: 2px solid #E0E0E0; background: #FAFAFA; border-radius: 12px; font-size: 11px; font-weight: 600; color: #666; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .response-btn:hover { border-color: #C8E6C9; background: #F1F8E9; transform: translateY(-2px); }
+        .response-btn.selected-yes { border-color: #66BB6A; background: linear-gradient(135deg, #E8F5E9, #C8E6C9); color: #2E7D32; }
+        .response-btn.selected-no { border-color: #AED581; background: linear-gradient(135deg, #F1F8E9, #DCEDC8); color: #558B2F; }
+        .response-img { width: 40px; height: 40px; }
+        .yes-suboptions { display: none; padding: 12px 14px; background: linear-gradient(180deg, #F1F8E9, #fff); border-top: 1px dashed #C8E6C9; }
+        .yes-suboptions.visible { display: block; }
+        .suboption-label { font-size: 12px; color: #43A047; font-weight: 600; margin-bottom: 10px; }
+        .suboption-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: white; border: 1px solid #E8F5E9; border-radius: 10px; margin-bottom: 6px; cursor: pointer; transition: all 0.2s; font-size: 13px; color: #444; }
+        .suboption-item:hover { background: #F9FFF9; border-color: #C8E6C9; }
+        .suboption-item.selected { background: #E8F5E9; border-color: #81C784; }
+        .suboption-box { width: 20px; height: 20px; border: 2px solid #66BB6A; border-radius: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; }
+        .suboption-item.selected .suboption-box { background: #43A047; }
+        .other-input-wrapper { display: none; margin-top: 8px; margin-left: 30px; }
+        .other-input-wrapper.visible { display: block; }
+        .other-input { width: 100%; padding: 10px 12px; border: 1px solid #C8E6C9; border-radius: 8px; font-size: 13px; outline: none; }
+        .other-input:focus { border-color: #66BB6A; box-shadow: 0 0 0 2px rgba(102,187,106,0.2); }
+        .other-input::placeholder { color: #aaa; font-style: italic; }
+        .deeper-section { display: none; padding: 12px 14px; background: linear-gradient(180deg, #E8F5E9, #fff); border-top: 1px solid #C8E6C9; margin-top: -1px; }
+        .deeper-section.visible { display: block; }
+        .deeper-label { font-size: 12px; color: #2E7D32; font-weight: 600; margin-bottom: 8px; }
+        .deeper-category { font-size: 10px; font-weight: 700; color: #1565C0; background: #E3F2FD; padding: 2px 6px; border-radius: 4px; margin-right: 6px; }
+        .progress-section { padding: 12px 20px; border-top: 1px solid #E8F5E9; background: #FAFAFA; }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .progress-title { font-size: 12px; font-weight: 600; color: #2E7D32; }
+        .progress-count { font-size: 11px; color: #666; }
+        .progress-bar-container { height: 10px; background: #E8F5E9; border-radius: 5px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #43A047, #66BB6A); width: 0%; border-radius: 5px; transition: width 0.4s ease; }
+        .progress-message { font-size: 11px; color: #66BB6A; text-align: center; margin-top: 6px; font-weight: 500; }
+        .primary-btn { margin: 16px; padding: 16px; background: linear-gradient(135deg, #2E7D32 0%, #43A047 100%); color: white; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; width: calc(100% - 32px); transition: all 0.2s; }
+        .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .primary-btn:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(46, 125, 50, 0.35); }
+        .message-bubble { background: #F5F5F5; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; font-size: 14px; line-height: 1.5; color: #333; }
+        .message-bubble.highlight { background: linear-gradient(135deg, #E8F5E9, #C8E6C9); border: 1px solid #A5D6A7; }
+        .message-bubble h3 { font-size: 14px; font-weight: 600; color: #2E7D32; margin-bottom: 8px; }
+        .message-bubble ul { margin: 0; padding-left: 20px; }
+        .message-bubble li { margin-bottom: 6px; }
+        .selection-card { background: white; border: 2px solid #E0E0E0; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 12px; }
+        .selection-card:hover { border-color: #A5D6A7; transform: translateX(4px); }
+        .selection-card.selected { border-color: #43A047; background: linear-gradient(135deg, #E8F5E9, #C8E6C9); }
+        .selection-card .icon { font-size: 24px; }
+        .selection-card .text { flex: 1; font-size: 14px; color: #333; }
+        .selection-card.selected .text { color: #2E7D32; font-weight: 500; }
+        .selection-card .check { width: 26px; height: 26px; border: 2px solid #E0E0E0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; color: white; }
+        .selection-card.selected .check { background: #43A047; border-color: #43A047; }
+        .focus-reminder { background: linear-gradient(135deg, #E3F2FD, #BBDEFB); border: 2px solid #90CAF9; border-radius: 14px; padding: 12px 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+        .focus-reminder .emoji { font-size: 28px; }
+        .focus-reminder .text { font-size: 14px; color: #1565C0; }
+        .focus-reminder .label { font-size: 11px; color: #1976D2; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .tips-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+        .tip-card { background: white; border: 2px solid #E0E0E0; border-radius: 14px; padding: 14px 16px; cursor: pointer; transition: all 0.3s; display: flex; align-items: flex-start; gap: 12px; }
+        .tip-card:hover { border-color: #A5D6A7; }
+        .tip-card.selected { border-color: #43A047; background: linear-gradient(135deg, #E8F5E9, #C8E6C9); }
+        .tip-card.disabled { opacity: 0.5; cursor: not-allowed; }
+        .tip-card .tip-icon { font-size: 24px; flex-shrink: 0; }
+        .tip-card .tip-content { flex: 1; }
+        .tip-card .tip-tag { font-size: 10px; font-weight: 600; text-transform: uppercase; color: #888; margin-bottom: 4px; }
+        .tip-card .tip-text { font-size: 14px; color: #333; line-height: 1.4; }
+        .tip-card.selected .tip-text { color: #2E7D32; font-weight: 500; }
+        .tip-card .tip-check { width: 28px; height: 28px; border: 2px solid #E0E0E0; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.3s; }
+        .tip-card.selected .tip-check { background: #43A047; border-color: #43A047; color: white; animation: checkPop 0.3s ease; }
+        @keyframes checkPop { 0% { transform: scale(0.8); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+        .tips-progress { margin-bottom: 16px; }
+        .tips-progress-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; }
+        .tips-progress-text { color: #666; }
+        .tips-progress-count { font-weight: 600; color: #43A047; }
+        .tips-progress-bar { height: 12px; background: #E0E0E0; border-radius: 6px; overflow: hidden; }
+        .tips-progress-fill { height: 100%; width: 0%; border-radius: 6px; transition: all 0.4s ease; background: linear-gradient(90deg, #66BB6A, #43A047); }
+        .tips-progress-fill.complete { background: linear-gradient(90deg, #FFD54F, #FFC107); animation: goldPulse 1s ease-in-out; }
+        @keyframes goldPulse { 0% { box-shadow: 0 0 0 0 rgba(255,193,7,0.7); } 50% { box-shadow: 0 0 20px 5px rgba(255,193,7,0.4); } 100% { box-shadow: 0 0 0 0 rgba(255,193,7,0); } }
+        .tips-progress-milestone { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: #999; }
+        .tips-progress-milestone span { transition: all 0.3s; }
+        .tips-progress-milestone span.active { color: #43A047; font-weight: 600; }
+        .tips-progress-milestone span.gold { color: #F9A825; font-weight: 700; }
+        .tips-celebration { text-align: center; padding: 10px; margin-bottom: 12px; border-radius: 12px; font-size: 14px; font-weight: 600; opacity: 0; transform: translateY(-10px); transition: all 0.3s ease; }
+        .tips-celebration.visible { opacity: 1; transform: translateY(0); }
+        .tips-celebration.complete { background: linear-gradient(135deg, #FFF8E1, #FFECB3); color: #F9A825; }
+        .book-tips-dropdown { background: linear-gradient(135deg, #FFF8E1, #FFECB3); border: 2px solid #FFE082; border-radius: 16px; margin-bottom: 16px; overflow: hidden; }
+        .book-tips-header { padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+        .book-tips-title { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #E65100; }
+        .book-tips-arrow { font-size: 14px; color: #F57C00; transition: transform 0.3s; }
+        .book-tips-dropdown.open .book-tips-arrow { transform: rotate(180deg); }
+        .book-tips-content { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+        .book-tips-dropdown.open .book-tips-content { max-height: 400px; }
+        .book-tips-body { padding: 0 16px 16px 16px; }
+        .book-tip-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px; background: white; border-radius: 10px; margin-bottom: 8px; font-size: 13px; color: #E65100; }
+        .chat-box { background: #F5F5F5; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+        .chat-box-label { font-size: 13px; font-weight: 600; color: #555; margin-bottom: 8px; }
+        .chat-box-sublabel { font-size: 12px; color: #888; margin-bottom: 12px; }
+        .chat-input { width: 100%; padding: 12px 14px; border: 2px solid #E0E0E0; border-radius: 12px; font-size: 14px; outline: none; resize: none; min-height: 60px; }
+        .chat-input:focus { border-color: #66BB6A; }
+        .chat-input::placeholder { color: #aaa; }
+        .reading-reminder { background: linear-gradient(135deg, #E3F2FD, #BBDEFB); border: 2px solid #90CAF9; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+        .reading-reminder .title { font-size: 13px; font-weight: 600; color: #1565C0; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+        .reading-reminder .text { font-size: 13px; color: #1976D2; line-height: 1.4; }
+        .xp-ring-container { display: flex; flex-direction: column; align-items: center; margin-bottom: 20px; }
+        .xp-ring { position: relative; width: 120px; height: 120px; }
+        .xp-ring svg { transform: rotate(-90deg); }
+        .xp-ring-bg { fill: none; stroke: #E0E0E0; stroke-width: 8; }
+        .xp-ring-fill { fill: none; stroke: url(#xpGradient); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 339.292; stroke-dashoffset: 339.292; transition: stroke-dashoffset 1.5s ease-out; }
+        .xp-ring-fill.animate { animation: ringFill 1.5s ease-out forwards, ringShine 2s ease-in-out 1.5s infinite; }
+        @keyframes ringFill { to { stroke-dashoffset: var(--offset); } }
+        @keyframes ringShine { 0%, 100% { filter: drop-shadow(0 0 4px rgba(123, 31, 162, 0.3)); } 50% { filter: drop-shadow(0 0 12px rgba(123, 31, 162, 0.6)); } }
+        .xp-ring-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+        .xp-ring-number { font-size: 28px; font-weight: 700; color: #7B1FA2; }
+        .xp-ring-label { font-size: 11px; color: #9C27B0; font-weight: 600; }
+        .summary-box { background: linear-gradient(135deg, #E8F5E9, #C8E6C9); border-radius: 20px; padding: 24px; text-align: center; margin-bottom: 16px; border: 2px solid #A5D6A7; }
+        .summary-box h3 { font-size: 18px; color: #2E7D32; margin-bottom: 16px; }
+        .summary-item { display: flex; align-items: center; gap: 12px; background: white; border-radius: 12px; padding: 14px; margin-bottom: 10px; text-align: left; }
+        .summary-item .icon { font-size: 22px; }
+        .summary-item .text { font-size: 14px; color: #333; flex: 1; }
+        .badge-earned { background: linear-gradient(135deg, #FFD54F, #FFB300); border-radius: 16px; padding: 16px; text-align: center; margin-bottom: 16px; animation: badgePop 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+        @keyframes badgePop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        .badge-earned .badge-icon { font-size: 48px; margin-bottom: 8px; }
+        .badge-earned .badge-title { font-size: 16px; font-weight: 700; color: #5D4037; }
+        .badge-earned .badge-subtitle { font-size: 12px; color: #795548; margin-top: 4px; }
+        .encouragement { background: #F5F5F5; border-radius: 14px; padding: 18px; text-align: center; font-size: 14px; color: #555; line-height: 1.6; }
+        .confetti-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1000; }
+        .note-text { font-size: 12px; color: #888; font-style: italic; }
+        /* Sample disclaimer */
+        .sample-disclaimer { background: #FFF3E0; border: 1px dashed #FFB74D; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 12px; color: #E65100; display: flex; align-items: center; gap: 8px; }
+        .sample-disclaimer .icon { font-size: 16px; }
+        /* Push notification styles - day before (orange/warm) */
+        .push-notification { border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.12); }
+        .push-notification.day-before { background: linear-gradient(135deg, #FFF8E1, #FFECB3); border: 1px solid #FFE082; }
+        .push-notification.two-week { background: linear-gradient(135deg, #E3F2FD, #BBDEFB); border: 1px solid #90CAF9; }
+        .push-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; color: #888; }
+        .push-icon { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .day-before .push-icon { background: linear-gradient(135deg, #FF9800, #F57C00); }
+        .two-week .push-icon { background: linear-gradient(135deg, #42A5F5, #1976D2); }
+        .push-app { font-weight: 600; color: #333; }
+        .push-time { margin-left: auto; }
+        .day-before .push-time { color: #E65100; }
+        .two-week .push-time { color: #1565C0; }
+        .push-title { font-size: 15px; font-weight: 600; color: #333; margin-bottom: 6px; }
+        .push-body { font-size: 13px; color: #666; line-height: 1.4; }
+        .reminder-focus { background: linear-gradient(135deg, #E8F5E9, #C8E6C9); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+        .reminder-area { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px dashed #A5D6A7; }
+        .reminder-area .emoji { font-size: 28px; }
+        .reminder-area .text { font-size: 15px; font-weight: 600; color: #2E7D32; }
+        .reminder-tip { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 14px; color: #333; }
+        .reminder-tip .icon { font-size: 18px; }
+        /* Visualize screen */
+    </style>
+</head>
+<body>
+    <div class="confetti-container" id="confettiContainer"></div>
+    
+    <div class="phone-frame">
+        <div class="status-bar"><span>9:41</span><span>📶 100%</span></div>
+        
+        <!-- SCREEN 0: EVALUATION -->
+        <div class="screen active" id="screen0">
+            <div class="header"><h1>📖 Self-Reflection</h1></div>
+            <div class="stats-bar">
+                <div class="stat-item xp">⚡ <span id="totalXP">340</span> XP</div>
+                <div class="stat-item streak">🔥 <span id="streakCount">5</span> weeks</div>
+                <div class="stat-item level">⭐ Lvl <span id="levelNum">4</span></div>
+            </div>
+            <div class="session-info">
+                <div class="session-info-grid">
+                    <div class="session-info-item"><span class="session-info-label">Date:</span><span class="session-info-value">Jan 23, 2026</span></div>
+                    <div class="session-info-item"><span class="session-info-label">Class:</span><span class="session-info-value">Grade 3</span></div>
+                    <div class="session-info-item"><span class="session-info-label">Students:</span><span class="session-info-value">28</span></div>
+                    <div class="session-info-item"><span class="session-info-label">Book:</span><span class="session-info-value">The Clever Rabbit</span></div>
+                </div>
+            </div>
+            <div class="content" id="evalContent"></div>
+            <div class="progress-section">
+                <div class="progress-header"><div class="progress-title">📈 Progress</div><div class="progress-count"><span id="progressNum">0</span> / <span id="progressTotal">11</span></div></div>
+                <div class="progress-bar-container"><div class="progress-fill" id="progressFill"></div></div>
+                <div class="progress-message" id="progressMessage">Let's get started! 🌱</div>
+            </div>
+            <button class="primary-btn" id="submitEvalBtn" onclick="submitEvaluation()" disabled>Complete Evaluation ✨</button>
+        </div>
+        
+        <!-- SCREEN 1: RESULTS -->
+        <div class="screen" id="screen1">
+            <div class="header header-small"><h1>🌟 Nice Work!</h1></div>
+            <div class="stats-bar"><div class="stat-item xp">⚡ <span class="current-xp">340</span> XP</div><div class="stat-item streak">🔥 5 weeks</div><div class="stat-item level">⭐ Lvl 4</div></div>
+            <div class="step-indicator"><div class="step-dot active"></div><div class="step-dot"></div><div class="step-dot"></div></div>
+            <div class="content" id="screen1Content"></div>
+            <button class="primary-btn" id="continueToScreen2" onclick="goToScreen2()" disabled>Let's work on this →</button>
+        </div>
+        
+        <!-- SCREEN 2: WHY IT MATTERS -->
+        <div class="screen" id="screen2">
+            <div class="header header-small"><div class="header-with-back"><button class="back-btn" onclick="goToScreen(1)">←</button><h1 id="screen2Title"></h1></div></div>
+            <div class="stats-bar"><div class="stat-item xp">⚡ <span class="current-xp">340</span> XP</div><div class="stat-item streak">🔥 5 weeks</div><div class="stat-item level">⭐ Lvl 4</div></div>
+            <div class="step-indicator"><div class="step-dot completed"></div><div class="step-dot active"></div><div class="step-dot"></div></div>
+            <div class="content" id="screen2Content"></div>
+            <button class="primary-btn" id="continueToScreen3" onclick="goToScreen3()" disabled>Show me ideas 💡</button>
+        </div>
+        
+        <!-- SCREEN 3: IDEAS TO TRY -->
+        <div class="screen" id="screen3">
+            <div class="header header-small"><div class="header-with-back"><button class="back-btn" onclick="goToScreen(2)">←</button><h1>💡 Ideas to Try</h1></div></div>
+            <div class="stats-bar"><div class="stat-item xp">⚡ <span class="current-xp">340</span> XP</div><div class="stat-item streak">🔥 5 weeks</div><div class="stat-item level">⭐ Lvl 4</div></div>
+            <div class="step-indicator"><div class="step-dot completed"></div><div class="step-dot completed"></div><div class="step-dot active"></div></div>
+            <div class="content" id="screen3Content"></div>
+            <button class="primary-btn" id="toScreen4Btn" onclick="goToScreen4()" disabled>Lock in my plan 🔒</button>
+        </div>
+        
+        <!-- SCREEN 4: YOU DID IT -->
+        <div class="screen" id="screen4">
+            <div class="header header-small"><div class="header-with-back"><button class="back-btn" onclick="goToScreen(3)">←</button><h1>🎊 You Did It!</h1></div></div>
+            <div class="content" id="screen4Content"></div>
+            <button class="primary-btn" onclick="showDayBeforeReminder()">Done 🌟</button>
+        </div>
+        
+        <!-- SCREEN 5: DAY-BEFORE REMINDER (push notification) -->
+        <div class="screen" id="screen5">
+            <div class="header header-small"><div class="header-with-back"><button class="back-btn" onclick="goToScreen(4)">←</button><h1>🔔 Day Before</h1></div></div>
+            <div class="content" id="screen5Content"></div>
+            <button class="primary-btn" onclick="showFollowup()">Continue →</button>
+        </div>
+        
+        <!-- SCREEN 6: 2-WEEK FOLLOW-UP (push notification) -->
+        <div class="screen" id="screen6">
+            <div class="header header-small"><div class="header-with-back"><button class="back-btn" onclick="goToScreen(5)">←</button><h1>👋 2-Week Check-In</h1></div></div>
+            <div class="content" id="screen6Content"></div>
+            <button class="primary-btn" id="followupBtn" onclick="handleFollowup()" disabled>Continue →</button>
+        </div>
+        
+        <!-- SCREEN 7: FOLLOW-UP RESULT -->
+        <div class="screen" id="screen7">
+            <div class="header header-small"><div class="header-with-back"><button class="back-btn" onclick="goToScreen(6)">←</button><h1 id="screen7Title">🎉 Amazing!</h1></div></div>
+            <div class="content" id="screen7Content"></div>
+            <button class="primary-btn" onclick="finishFlow()">Finish 🌟</button>
+        </div>
+    </div>
+<script>
+// Gamification
+let xp = 340, streak = 5, level = 4, sessionXP = 0;
+const MAX_TIPS = 2;
+
+// 11 indicators
+const indicators = [
+    // OVERALL (6)
+    // Challenges: 0=took too long, 1=seating tricky, 2=manage noise, 3=keep positive
+    {id:1,section:"Overall",priority:2.2,text:"I quickly settled the class and maintained a positive environment.",shortName:"Settled class & stayed positive",emoji:"😊",
+     challenges:[{icon:"⏰",text:"Class took too long to settle"},{icon:"🪑",text:"Seating was tricky"},{icon:"🔊",text:"Hard to manage noise"},{icon:"😓",text:"Hard to keep positive"}],
+     tips:[
+       {tag:"Before class",icon:"🔔",text:"Have a consistent attention signal ready (chime, clap pattern, phrase)",forChallenges:[0,1,2]},
+       {tag:"Before class",icon:"🪑",text:"Arrange seating before students arrive so everyone can see",forChallenges:[0,1,2]},
+       {tag:"",icon:"⏸️",text:"Wait for full attention before starting—don't compete with noise",forChallenges:[0,2,3]},
+       {tag:"",icon:"😊",text:"Use positive narration: 'I see table 2 is ready!' instead of calling out",forChallenges:[0,2,3]},
+       {tag:"",icon:"👀",text:"Make eye contact and smile as students settle in",forChallenges:[1,3]}
+     ],
+     whyMatters:"A calm, positive start helps children feel safe and ready to learn. When students feel comfortable, they're more likely to participate and take risks.",
+     encouragement:"Routines take time to build. Each session is practice!",badge:{icon:"😊",name:"Calm Starter"}},
+    // Challenges: 0=couldn't see well, 1=didn't show all pictures, 2=seating made it hard
+    {id:2,section:"Overall",priority:1.2,text:"I made sure all children could see the book and pictures.",shortName:"Children could see the book",emoji:"👀",
+     challenges:[{icon:"👥",text:"Some couldn't see well"},{icon:"🖼️",text:"Didn't show all pictures"},{icon:"📍",text:"Seating made it hard"}],
+     tips:[
+       {tag:"Before class",icon:"👀",text:"Check sightlines from different seats—can everyone see?",forChallenges:[0,1,2]},
+       {tag:"Before class",icon:"📖",text:"Practice holding the book high and tilted toward students",forChallenges:[0,1,2]},
+       {tag:"",icon:"🔄",text:"Slowly scan the room while showing each picture",forChallenges:[0,1]},
+       {tag:"",icon:"⏸️",text:"Pause long enough on each picture for all to see details",forChallenges:[0,1]},
+       {tag:"",icon:"↔️",text:"Move the book side to side so students on the edges can see",forChallenges:[0,2]}
+     ],
+     whyMatters:"Pictures help children connect words to meaning and stay engaged. When everyone can see, everyone can participate in the story.",
+     encouragement:"Small adjustments make a big difference!",badge:{icon:"👀",name:"Visual Pro"}},
+    // Challenges: 0=more open Qs, 1=follow-ups, 2=more think time, 3=answered own questions
+    {id:3,section:"Overall",priority:3.1,text:"I used open-ended questions and gave think time.",shortName:"Asked good questions & waited",emoji:"❓",
+     challenges:[{icon:"❓",text:"Could ask more open Qs"},{icon:"🔄",text:"Could ask follow-ups"},{icon:"⏰",text:"Could give more think time"},{icon:"🗣️",text:"Answered my own questions"}],
+     tips:[
+       {tag:"Before class",icon:"📝",text:"Write 2-3 open-ended questions that start with 'Why' or 'How'",forChallenges:[0,1]},
+       {tag:"",icon:"⏱️",text:"Count slowly to 5 in your head after asking a question",forChallenges:[2,3]},
+       {tag:"",icon:"❓",text:"Ask 'Why do you think...?' instead of yes/no questions",forChallenges:[0,1]},
+       {tag:"",icon:"👀",text:"Wait silently after asking—resist filling the silence",forChallenges:[2,3]},
+       {tag:"",icon:"💬",text:"Follow up with 'Tell me more about that' to deepen thinking",forChallenges:[0,1,3]}
+     ],
+     whyMatters:"Open-ended questions invite real thinking and help children build language skills. Wait time gives all learners a chance to process and respond.",
+     encouragement:"One thoughtful question can spark great conversation!",badge:{icon:"❓",name:"Question Master"}},
+    // Challenges: 0=only few spoke, 1=quiet students, 2=moved too quickly, 3=more supportive
+    {id:4,section:"Overall",priority:2.1,text:"I gave all children opportunities to participate.",shortName:"Everyone got to participate",emoji:"🙋",
+     challenges:[{icon:"🖐️",text:"Only a few spoke"},{icon:"😶",text:"Quiet students less involved"},{icon:"🏃",text:"Moved too quickly"},{icon:"💚",text:"Could be more supportive"}],
+     tips:[
+       {tag:"Before class",icon:"👥",text:"Plan at least one Turn & Talk moment where everyone speaks",forChallenges:[0,1,2]},
+       {tag:"Before class",icon:"📋",text:"Note which students haven't spoken recently",forChallenges:[0,1]},
+       {tag:"",icon:"🔄",text:"Use Turn & Talk so every student gets to share with a partner",forChallenges:[0,1,2]},
+       {tag:"",icon:"🎯",text:"Call on different students, not just those with hands raised",forChallenges:[0,1,3]},
+       {tag:"",icon:"💚",text:"Encourage with 'I like that thinking!' or 'Good try!'",forChallenges:[1,2,3]},
+       {tag:"",icon:"⏸️",text:"Slow down—give students time to process before moving on",forChallenges:[2,3]}
+     ],
+     whyMatters:"When all children get a turn, everyone learns and feels valued. Participation builds confidence and keeps students engaged.",
+     encouragement:"Every student has something valuable to share!",badge:{icon:"🙋",name:"Includer"}},
+    // Challenges: 0=goals not met, 1=activities didn't support goal, 2=took too long, 3=flow not smooth
+    {id:5,section:"Overall",priority:3.4,text:"Children learned what I intended. Activities went as expected.",shortName:"Lesson went as planned",emoji:"🎯",
+     challenges:[{icon:"🎯",text:"Goals not fully met"},{icon:"📋",text:"Activities didn't support goal"},{icon:"⏰",text:"Parts took too long"},{icon:"🔀",text:"Flow wasn't smooth"}],
+     tips:[
+       {tag:"Before class",icon:"📝",text:"Write one clear, simple learning goal for the session",forChallenges:[0,1]},
+       {tag:"Before class",icon:"🔍",text:"Check that each activity connects to your goal",forChallenges:[0,1,2]},
+       {tag:"",icon:"🎯",text:"Tell students at the start: 'Today we'll learn...'",forChallenges:[0,1]},
+       {tag:"",icon:"✂️",text:"Be ready to cut activities if time runs short—prioritize the goal",forChallenges:[2,3]},
+       {tag:"",icon:"🔄",text:"Practice smooth transitions between activities",forChallenges:[2,3]},
+       {tag:"After class",icon:"❓",text:"End by asking 'What did we learn today?' to reinforce the goal",forChallenges:[0,3]}
+     ],
+     whyMatters:"Clear goals keep the lesson focused and help you assess if children are learning. When activities align with goals, learning is more effective.",
+     encouragement:"Planning gets easier with practice!",badge:{icon:"🎯",name:"Goal Getter"}},
+    // Challenges: 0=instructions unclear, 1=ask more questions, 2=watch students more, 3=redirect sooner
+    {id:6,section:"Overall",priority:3.2,text:"Students were engaged throughout the lesson.",shortName:"Students stayed engaged",emoji:"✨",
+     challenges:[{icon:"📋",text:"Instructions unclear"},{icon:"❓",text:"Could ask more questions"},{icon:"👀",text:"Could watch students more"},{icon:"🔄",text:"Could redirect sooner"}],
+     tips:[
+       {tag:"Before class",icon:"📍",text:"Plan interactive moments every few pages to keep energy up",forChallenges:[1,2,3]},
+       {tag:"Before class",icon:"📋",text:"Practice giving clear, short instructions",forChallenges:[0,2]},
+       {tag:"",icon:"👀",text:"Scan students' faces regularly—are they with you?",forChallenges:[0,2,3]},
+       {tag:"",icon:"❓",text:"Add quick questions or movement to re-engage",forChallenges:[1,2,3]},
+       {tag:"",icon:"🔄",text:"Redirect gently and early: 'Eyes up here, friends'",forChallenges:[0,3]}
+     ],
+     whyMatters:"Engaged students learn more and enjoy reading. Your energy and attention to the room sets the tone for the whole session.",
+     encouragement:"Your enthusiasm is contagious!",badge:{icon:"✨",name:"Engagement Star"}},
+    // BEFORE READING (1)
+    // Challenges: 0=activity unclear, 1=didn't connect to book, 2=few participate, 3=skipped step
+    {id:7,section:"Before Reading",priority:1.3,text:"I engaged children before reading the story.",shortName:"Warmed up before reading",emoji:"🎬",hasYesSubOptions:true,
+     yesSubOptions:["I introduced the book (title, author, illustrator)","I connected to children's experiences","I encouraged predictions","I explored the cover"],
+     challenges:[{icon:"🤔",text:"Activity wasn't clear"},{icon:"🔗",text:"Didn't connect to book"},{icon:"🙋",text:"Few chances to participate"},{icon:"⏭️",text:"Skipped this step"}],
+     tips:[
+       {tag:"Before class",icon:"📝",text:"Write down one warm-up question that connects the book to students' lives",forChallenges:[0,1,3]},
+       {tag:"Before class",icon:"📖",text:"Practice saying: title → author → illustrator in a natural way",forChallenges:[0,3]},
+       {tag:"Before reading",icon:"🖼️",text:"Hold up the cover and ask: 'What do you notice?'",forChallenges:[1,2,3]},
+       {tag:"Before reading",icon:"🔗",text:"Make a personal connection: 'Have you ever felt like this character?'",forChallenges:[1,2]},
+       {tag:"Before reading",icon:"🔮",text:"Build anticipation: 'Let's find out what happens to...'",forChallenges:[0,2,3]}
+     ],
+     whyMatters:"Before-reading activities wake up curiosity and activate prior knowledge. When students are mentally ready, they understand and remember more.",
+     encouragement:"A little anticipation goes a long way!",badge:{icon:"🎬",name:"Warm-Up Pro"}},
+    // DURING READING (3)
+    // Challenges: 0=volume/pace, 1=too fast/slow, 2=more expression, 3=voice didn't match mood
+    {id:8,section:"During Reading",priority:1.1,text:"I read aloud clearly with good pace and expression.",shortName:"Read with expression",emoji:"🎭",
+     challenges:[{icon:"🔊",text:"Volume/pace needed adjusting"},{icon:"🏃",text:"Read too fast or slow"},{icon:"🎭",text:"Could use more expression"},{icon:"😐",text:"Voice didn't match mood"}],
+     tips:[
+       {tag:"Before class",icon:"📝",text:"Read through the book and mark moments for dramatic pauses or voice changes",forChallenges:[0,1,2,3]},
+       {tag:"Before class",icon:"🎭",text:"Practice 2-3 character voices so they feel natural",forChallenges:[2,3]},
+       {tag:"During reading",icon:"🔊",text:"Vary your volume and speed to match the story's mood",forChallenges:[0,1,3]},
+       {tag:"During reading",icon:"⏸️",text:"Pause before big moments to build suspense",forChallenges:[0,1,2]},
+       {tag:"During reading",icon:"👀",text:"Look up from the book at key moments to connect with students",forChallenges:[2,3]}
+     ],
+     whyMatters:"Your voice brings the story alive! Expressive reading helps children understand emotions, build vocabulary, and stay engaged throughout.",
+     encouragement:"Expressive reading grows with practice!",badge:{icon:"🎭",name:"Voice Artist"}},
+    // Challenges: 0=skipped interactions, 1=talk didn't match story, 2=didn't help understanding, 3=few got to speak
+    {id:9,section:"During Reading",priority:2.4,text:"I used short interactions during reading.",shortName:"Quick interactions during reading",emoji:"💬",hasYesSubOptions:true,
+     yesSubOptions:["I explained important words","I asked children to respond","I used pauses/pictures to build interest"],
+     challenges:[{icon:"⏭️",text:"Skipped interactions"},{icon:"🔗",text:"Talk didn't match story"},{icon:"😕",text:"Didn't help understanding"},{icon:"🙋",text:"Few got to speak"}],
+     tips:[
+       {tag:"Before class",icon:"📍",text:"Mark 2-3 stopping points in the book where you'll pause briefly",forChallenges:[0,1,2]},
+       {tag:"Before class",icon:"📝",text:"Prepare 1-2 quick questions for each stopping point",forChallenges:[0,1,3]},
+       {tag:"During reading",icon:"💡",text:"When you hit a tricky word, pause and explain it simply",forChallenges:[1,2]},
+       {tag:"During reading",icon:"❓",text:"Ask quick prediction questions: 'What do you think will happen next?'",forChallenges:[0,2,3]},
+       {tag:"",icon:"⏱️",text:"Keep each interaction under 30 seconds to maintain story flow",forChallenges:[1,2,3]}
+     ],
+     whyMatters:"Brief pauses keep students active and check understanding. Quick interactions help children process the story as it unfolds.",
+     encouragement:"Short and sweet boosts engagement!",badge:{icon:"💬",name:"Interaction Ace"}},
+    // Challenges: 0=too many pauses, 1=talked too long, 2=students lost focus, 3=hard to get back to story
+    {id:10,section:"During Reading",priority:3.3,text:"I kept interactions short so story flowed smoothly.",shortName:"Kept story flowing",emoji:"🌊",
+     challenges:[{icon:"⏸️",text:"Too many pauses"},{icon:"💬",text:"Talked too long"},{icon:"😴",text:"Students lost focus"},{icon:"🔄",text:"Hard to get back to story"}],
+     tips:[
+       {tag:"Before class",icon:"✂️",text:"Decide which 2-3 interactions are essential and skip the rest",forChallenges:[0,1,2]},
+       {tag:"Before class",icon:"💬",text:"Plan to save longer discussions for after reading",forChallenges:[0,1]},
+       {tag:"",icon:"⏱️",text:"Use a mental timer—keep each pause under 30 seconds",forChallenges:[0,1,3]},
+       {tag:"",icon:"👀",text:"Watch students' faces—if energy dips, return to reading",forChallenges:[2,3]},
+       {tag:"During reading",icon:"🔄",text:"Use smooth transitions: 'Let's see what happens next...'",forChallenges:[2,3]}
+     ],
+     whyMatters:"Stories have natural rhythm. When pauses are brief, children stay in the story's flow and comprehension stays strong.",
+     encouragement:"Finding your rhythm takes time!",badge:{icon:"🌊",name:"Flow Master"}},
+    // AFTER READING (1)
+    // Challenges: 0=connect better to story, 1=didn't help understanding, 2=students confused, 3=skipped step
+    {id:11,section:"After Reading",priority:1.4,text:"I used questions/activities after reading to support understanding.",shortName:"Did an after-reading activity",emoji:"🎨",hasYesSubOptions:true,hasDeeperThinking:true,
+     yesSubOptions:["Turn & Talk discussion","Children drew or wrote","Used visual aids","Children acted it out","Practiced comprehension strategy","Modelled a strategy"],
+     deeperOptions:[
+         {cat:"Recall",text:"Children retold or summarized the story, or described how story elements relate"},
+         {cat:"Connect",text:"Children linked the story to their own experiences, knowledge, or other books"},
+         {cat:"Connect",text:"Children used details from text/pictures to explain ideas, feelings, or actions"},
+         {cat:"Evaluate",text:"Children shared opinions or reflections about the story or artwork"},
+         {cat:"Evaluate",text:"Children reflected on what they learned, felt, or would do differently"},
+         {cat:"Evaluate",text:"Children analyzed by differentiating fact/opinion or identifying author's message"}
+     ],
+     challenges:[{icon:"🔗",text:"Could connect better to story"},{icon:"😕",text:"Didn't help understanding"},{icon:"❓",text:"Students seemed confused"},{icon:"⏭️",text:"Skipped this step"}],
+     tips:[
+       {tag:"Before class",icon:"🎯",text:"Choose one activity that matches your learning goal",forChallenges:[0,1,2]},
+       {tag:"Before class",icon:"📋",text:"Write out instructions in 2-3 simple steps",forChallenges:[1,2,3]},
+       {tag:"After reading",icon:"💬",text:"Try Turn & Talk: 'Tell your partner your favorite part'",forChallenges:[0,3]},
+       {tag:"After reading",icon:"🎭",text:"Have students act out a key scene from the story",forChallenges:[0,1,3]},
+       {tag:"After reading",icon:"✏️",text:"Ask students to draw their favorite moment and share",forChallenges:[1,2,3]}
+     ],
+     whyMatters:"After-reading activities help children process and remember what they heard. This is where deeper understanding develops.",
+     encouragement:"Even a quick discussion counts!",badge:{icon:"🎨",name:"Activity Designer"}}
+];
+
+// Book tips
+const bookTips = {
+    8:[{icon:"🦊",text:"Fox sneaking → slow, quiet voice"},{icon:"😰",text:"Rabbit trapped → quick, nervous"},{icon:"⏸️",text:"The twist → pause, then triumph!"},{icon:"😊",text:"Happy ending → smile in voice"}],
+    7:[{icon:"🖼️",text:"Cover: 'Why is rabbit called clever?'"},{icon:"🔗",text:"Connect: 'Ever solved a tricky problem?'"},{icon:"🔮",text:"Predict: 'What will happen to rabbit?'"}],
+    11:[{icon:"🎭",text:"Act out: rabbit outsmarts fox"},{icon:"✏️",text:"Draw favorite part"},{icon:"💬",text:"Discuss: 'Was rabbit a good friend?'"}],
+    3:[{icon:"❓",text:"Ask: 'Why did rabbit trick fox?'"},{icon:"🤔",text:"Ask: 'What would you do?'"},{icon:"💭",text:"Ask: 'Was it fair?'"}],
+    4:[{icon:"👥",text:"Turn & Talk: 'Tell partner what rabbit did'"},{icon:"🎭",text:"Let different kids be rabbit vs fox"}]
+};
+
+// State
+let responses={}, yesSubSelections={}, deeperSelections={}, otherTexts={}, selectedGrowthArea=null, selectedChallenges=[], otherChallenge='', selectedTips=[];
+let allTips=[];
+
+function init() { renderEvaluation(); }
+
+function renderEvaluation() {
+    const content = document.getElementById('evalContent');
+    let html = '', currentSection = '', num = 1;
+    const sectionOrder = ['Overall', 'Before Reading', 'During Reading', 'After Reading'];
+    const orderedIndicators = [];
+    sectionOrder.forEach(section => {
+        indicators.filter(i => i.section === section).forEach(i => orderedIndicators.push(i));
+    });
+    
+    orderedIndicators.forEach(ind => {
+        if (ind.section !== currentSection) {
+            currentSection = ind.section;
+            const emoji = currentSection==='Overall'?'📋':currentSection==='Before Reading'?'📚':currentSection==='During Reading'?'🎭':'💬';
+            html += `<div class="section-header">${emoji} ${currentSection}</div>`;
+        }
+        html += `<div class="indicator-card" data-indicator="${ind.id}" id="indicator-${ind.id}">
+            <div class="indicator-header"><div class="indicator-number">${num}</div><div class="indicator-text">${ind.text}</div></div>
+            <div class="response-buttons">
+                <button class="response-btn" onclick="selectResponse(${ind.id},'yes',this)"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23FFD54F'/%3E%3Ccircle cx='35' cy='40' r='5' fill='%23795548'/%3E%3Ccircle cx='65' cy='40' r='5' fill='%23795548'/%3E%3Cpath d='M30 60 Q50 80 70 60' stroke='%23795548' stroke-width='4' fill='none'/%3E%3Cpolygon points='50,5 55,15 65,15 57,22 60,32 50,26 40,32 43,22 35,15 45,15' fill='%2343A047'/%3E%3C/svg%3E" class="response-img"><span>Đã Đạt!</span></button>
+                <button class="response-btn" onclick="selectResponse(${ind.id},'no',this)"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cellipse cx='50' cy='78' rx='30' ry='10' fill='%238D6E63'/%3E%3Cellipse cx='50' cy='75' rx='28' ry='8' fill='%23A1887F'/%3E%3Cpath d='M50 82 Q35 75 35 58 Q35 42 50 38 Q65 42 65 58 Q65 75 50 82' fill='%23FFF8E1'/%3E%3Cpath d='M50 38 L50 22' stroke='%2366BB6A' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M50 28 Q40 22 35 27' stroke='%2366BB6A' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Cpath d='M50 28 Q60 22 65 27' stroke='%2366BB6A' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Cpath d='M50 25 Q45 15 50 8 Q55 15 50 25' fill='%2366BB6A'/%3E%3Ccircle cx='44' cy='55' r='3' fill='%23795548'/%3E%3Ccircle cx='56' cy='55' r='3' fill='%23795548'/%3E%3Cpath d='M46 65 Q50 69 54 65' stroke='%23795548' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Cellipse cx='38' cy='58' rx='3' ry='2' fill='%23FFCDD2'/%3E%3Cellipse cx='62' cy='58' rx='3' ry='2' fill='%23FFCDD2'/%3E%3Cpath d='M72 28 L82 28 L82 42 L72 42 Z' fill='%2342A5F5'/%3E%3Cpath d='M82 33 L92 28 L92 30 L84 34 L92 38 L92 40 L82 35' fill='%2342A5F5'/%3E%3Cellipse cx='77' cy='26' rx='5' ry='3' fill='%2342A5F5'/%3E%3Ccircle cx='69' cy='48' r='2' fill='%2390CAF9'/%3E%3Ccircle cx='74' cy='53' r='2' fill='%2390CAF9'/%3E%3Ccircle cx='71' cy='58' r='2' fill='%2390CAF9'/%3E%3C/svg%3E" class="response-img"><span>Cố Gắng!</span></button>
+            </div>
+            ${ind.hasYesSubOptions ? `<div class="yes-suboptions" id="yessub-${ind.id}">
+                <div class="suboption-label">✨ What did you do?</div>
+                ${ind.yesSubOptions.map((opt,idx) => `<div class="suboption-item" onclick="toggleYesSub(${ind.id},${idx},this)"><div class="suboption-box"></div><span>${opt}</span></div>`).join('')}
+                <div class="suboption-item" onclick="toggleYesSub(${ind.id},'other',this)" id="other-${ind.id}"><div class="suboption-box"></div><span>Other</span></div>
+                <div class="other-input-wrapper" id="otherInput-${ind.id}"><input type="text" class="other-input" placeholder="Please describe (optional)" onchange="setOtherText(${ind.id},this.value)"></div>
+            </div>` : ''}
+            ${ind.hasDeeperThinking ? `<div class="deeper-section" id="deeper-${ind.id}">
+                <div class="deeper-label">🧠 Did children go deeper?</div>
+                ${ind.deeperOptions.map((opt,idx) => `<div class="suboption-item" onclick="toggleDeeper(${ind.id},${idx},this)"><div class="suboption-box"></div><span><span class="deeper-category">${opt.cat}</span>${opt.text}</span></div>`).join('')}
+                <div class="suboption-item" onclick="toggleDeeper(${ind.id},'other',this)" id="deeperOther-${ind.id}"><div class="suboption-box"></div><span>Other</span></div>
+                <div class="other-input-wrapper" id="deeperOtherInput-${ind.id}"><input type="text" class="other-input" placeholder="Please describe (optional)" onchange="setDeeperOther(${ind.id},this.value)"></div>
+            </div>` : ''}
+        </div>`;
+        num++;
+    });
+    content.innerHTML = html;
+}
+
+function selectResponse(id, resp, btn) {
+    const card = document.querySelector(`[data-indicator="${id}"]`);
+    card.querySelectorAll('.response-btn').forEach(b => b.classList.remove('selected-yes','selected-no'));
+    card.classList.remove('completed-yes','completed-no');
+    const yesSub = document.getElementById(`yessub-${id}`);
+    const deeper = document.getElementById(`deeper-${id}`);
+    if (resp === 'yes') { 
+        btn.classList.add('selected-yes'); card.classList.add('completed-yes'); 
+        if(yesSub) yesSub.classList.add('visible'); triggerConfetti(btn); 
+    } else { 
+        btn.classList.add('selected-no'); card.classList.add('completed-no'); 
+        if(yesSub) yesSub.classList.remove('visible'); 
+        if(deeper) deeper.classList.remove('visible'); triggerSparkles(btn); 
+    }
+    responses[id] = resp; updateProgress();
+}
+
+function toggleYesSub(id, idx, el) {
+    el.classList.toggle('selected');
+    const box = el.querySelector('.suboption-box');
+    if (!yesSubSelections[id]) yesSubSelections[id] = [];
+    if (idx === 'other') {
+        const wrapper = document.getElementById(`otherInput-${id}`);
+        wrapper.classList.toggle('visible', el.classList.contains('selected'));
+        box.textContent = el.classList.contains('selected') ? '✓' : '';
+    } else {
+        if (el.classList.contains('selected')) { box.textContent = '✓'; if (!yesSubSelections[id].includes(idx)) yesSubSelections[id].push(idx); triggerMini(el); }
+        else { box.textContent = ''; yesSubSelections[id] = yesSubSelections[id].filter(i => i !== idx); }
+    }
+    const ind = indicators.find(i => i.id === id);
+    if (ind && ind.hasDeeperThinking) {
+        const deeper = document.getElementById(`deeper-${id}`);
+        const hasSelection = (yesSubSelections[id] && yesSubSelections[id].length > 0) || document.getElementById(`other-${id}`).classList.contains('selected');
+        deeper.classList.toggle('visible', hasSelection);
+    }
+}
+
+function setOtherText(id, val) { otherTexts[id] = val; }
+function toggleDeeper(id, idx, el) {
+    el.classList.toggle('selected');
+    const box = el.querySelector('.suboption-box');
+    if (!deeperSelections[id]) deeperSelections[id] = [];
+    if (idx === 'other') {
+        const wrapper = document.getElementById(`deeperOtherInput-${id}`);
+        wrapper.classList.toggle('visible', el.classList.contains('selected'));
+        box.textContent = el.classList.contains('selected') ? '✓' : '';
+    } else {
+        if (el.classList.contains('selected')) { box.textContent = '✓'; if (!deeperSelections[id].includes(idx)) deeperSelections[id].push(idx); triggerMini(el); }
+        else { box.textContent = ''; deeperSelections[id] = deeperSelections[id].filter(i => i !== idx); }
+    }
+}
+function setDeeperOther(id, val) { otherTexts['deeper_'+id] = val; }
+
+function updateProgress() {
+    const total = indicators.length, done = Object.keys(responses).length, pct = (done/total)*100;
+    document.getElementById('progressFill').style.width = pct+'%';
+    document.getElementById('progressNum').textContent = done;
+    document.getElementById('submitEvalBtn').disabled = done < total;
+    document.getElementById('progressMessage').textContent = pct===0?"Let's get started! 🌱":pct<30?"Great start! 💪":pct<60?"Amazing! ⭐":pct<100?"Almost there! 🔥":"All done! 🎉";
+}
+
+function submitEvaluation() { sessionXP += 50; bigCelebration(); setTimeout(() => { generateResults(); goToScreen(1); }, 800); }
+
+function generateResults() {
+    const strengths = indicators.filter(i => responses[i.id]==='yes');
+    const growth = indicators.filter(i => responses[i.id]==='no').sort((a,b)=>a.priority-b.priority).slice(0,2);
+    let html = `<div class="message-bubble">Great reflection, <strong>Ms. Lan</strong>! 🎉 Taking time to think about your teaching is the first step to growing.</div>
+        <div class="message-bubble highlight"><h3>💪 You nailed it!</h3><ul>${strengths.slice(0,4).map(i=>`<li>${i.shortName}</li>`).join('')}</ul>${strengths.length > 4 ? `<div class="note-text">+${strengths.length-4} more strengths!</div>` : ''}</div>`;
+    if (growth.length > 0) {
+        html += `<div class="message-bubble"><strong>Pick one area to focus on this week.</strong> We'll give you specific ideas to try in your next session.</div><div id="growthAreasList">${growth.map(i=>`<div class="selection-card" onclick="selectGrowthArea(this,${i.id})"><span class="icon">${i.emoji}</span><span class="text">${i.shortName}</span><div class="check"></div></div>`).join('')}</div>`;
+    } else { html += `<div class="message-bubble highlight"><h3>🏆 Perfect session!</h3><p>You achieved all indicators. Keep up the amazing work!</p></div>`; document.getElementById('continueToScreen2').disabled = false; }
+    document.getElementById('screen1Content').innerHTML = html;
+}
+
+function selectGrowthArea(el, id) {
+    document.querySelectorAll('#growthAreasList .selection-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected'); selectedGrowthArea = id;
+    document.getElementById('continueToScreen2').disabled = false; triggerMini(el);
+}
+
+function goToScreen2() {
+    if (!selectedGrowthArea) { finishFlow(); return; }
+    const ind = indicators.find(i => i.id === selectedGrowthArea);
+    document.getElementById('screen2Title').innerHTML = `${ind.emoji} Let's Grow`;
+    document.getElementById('screen2Content').innerHTML = `
+        <div class="message-bubble highlight"><h3>💡 Why "${ind.shortName}" matters</h3><p>${ind.whyMatters}</p></div>
+        <div class="message-bubble"><strong>What made this challenging today?</strong><br><span class="note-text">Pick 1-2 that apply</span></div>
+        <div id="challengesList">
+            ${ind.challenges.map((c,i)=>`<div class="selection-card" onclick="toggleChallenge(this,${i})"><span class="icon">${c.icon}</span><span class="text">${c.text}</span><div class="check"></div></div>`).join('')}
+            <div class="selection-card" onclick="toggleOtherChallenge(this)" id="otherChallengeCard"><span class="icon">📝</span><span class="text">Other</span><div class="check"></div></div>
+        </div>
+        <div class="other-input-wrapper" id="otherChallengeInput"><input type="text" class="other-input" placeholder="Please describe what got in the way (required)" oninput="updateOtherChallenge(this.value)"></div>`;
+    selectedChallenges = []; otherChallenge = ''; goToScreen(2);
+}
+
+function toggleChallenge(el, idx) {
+    el.classList.toggle('selected');
+    if (el.classList.contains('selected')) { if (!selectedChallenges.includes(idx)) selectedChallenges.push(idx); triggerMini(el); }
+    else { selectedChallenges = selectedChallenges.filter(i => i !== idx); }
+    updateScreen2Button();
+}
+function toggleOtherChallenge(el) {
+    el.classList.toggle('selected');
+    document.getElementById('otherChallengeInput').classList.toggle('visible', el.classList.contains('selected'));
+    if (!el.classList.contains('selected')) otherChallenge = '';
+    else triggerMini(el);
+    updateScreen2Button();
+}
+function updateOtherChallenge(val) { otherChallenge = val; updateScreen2Button(); }
+function updateScreen2Button() {
+    const otherSelected = document.getElementById('otherChallengeCard').classList.contains('selected');
+    document.getElementById('continueToScreen3').disabled = !(selectedChallenges.length > 0 || (otherSelected && otherChallenge.trim() !== ''));
+}
+
+function goToScreen3() {
+    const ind = indicators.find(i => i.id === selectedGrowthArea);
+    
+    // Filter tips based on selected challenges, or show all if "Other" selected with no standard challenges
+    let relevantTips = [];
+    if (selectedChallenges.length > 0) {
+        // Get tips that match any selected challenge, preserving order
+        ind.tips.forEach(tip => {
+            if (tip.forChallenges && tip.forChallenges.some(c => selectedChallenges.includes(c))) {
+                if (!relevantTips.includes(tip)) relevantTips.push(tip);
+            }
+        });
+    }
+    // If no challenges selected (only "Other") or no matching tips, show all tips
+    if (relevantTips.length === 0) {
+        relevantTips = [...ind.tips];
+    }
+    
+    allTips = relevantTips;
+    selectedTips = [];
+    
+    let html = `<div class="focus-reminder"><div class="emoji">${ind.emoji}</div><div><div class="label">Working on</div><div class="text">${ind.shortName}</div></div></div>
+        <div class="message-bubble">Here are some strategies that can help. <strong>Pick 2</strong> that you'd like to try in your next session.</div>
+        <div class="tips-progress"><div class="tips-progress-label"><span class="tips-progress-text">Your selections</span><span class="tips-progress-count" id="tipsCount">0 of 2</span></div>
+            <div class="tips-progress-bar"><div class="tips-progress-fill" id="tipsFill"></div></div>
+            <div class="tips-progress-milestone"><span id="mile0">Start</span><span id="mile1">1</span><span id="mile2">2 ✓</span></div></div>
+        <div class="tips-celebration" id="tipsCelebration"></div>
+        <div class="tips-grid" id="tipsGrid">${allTips.map((t,i)=>`<div class="tip-card" id="tipCard${i}" onclick="toggleTip(${i})">
+            <div class="tip-icon">${t.icon}</div><div class="tip-content">${t.tag ? `<div class="tip-tag">${t.tag}</div>` : ''}<div class="tip-text">${t.text}</div></div>
+            <div class="tip-check" id="tipCheck${i}"></div></div>`).join('')}</div>`;
+    if (bookTips[selectedGrowthArea]) {
+        html += `<div class="book-tips-dropdown" id="bookTipsDropdown" onclick="this.classList.toggle('open')">
+            <div class="book-tips-header"><div class="book-tips-title">🐰 Tips for "The Clever Rabbit"</div><div class="book-tips-arrow">▼</div></div>
+            <div class="book-tips-content"><div class="book-tips-body">${bookTips[selectedGrowthArea].map(t=>`<div class="book-tip-item"><span>${t.icon}</span><span>${t.text}</span></div>`).join('')}</div></div></div>`;
+    }
+    html += `<div class="chat-box"><div class="chat-box-label">💬 Need more guidance?</div><div class="chat-box-sublabel">Type any questions below and I can help you prepare.</div><textarea class="chat-input" placeholder="e.g., How do I handle a large class during Turn & Talk?"></textarea></div>`;
+    document.getElementById('screen3Content').innerHTML = html;
+    document.getElementById('toScreen4Btn').disabled = true;
+    goToScreen(3);
+}
+
+function toggleTip(idx) {
+    const card = document.getElementById(`tipCard${idx}`), check = document.getElementById(`tipCheck${idx}`);
+    if (card.classList.contains('disabled')) return;
+    if (selectedTips.includes(idx)) { selectedTips = selectedTips.filter(i=>i!==idx); card.classList.remove('selected'); check.textContent = ''; }
+    else if (selectedTips.length < MAX_TIPS) { selectedTips.push(idx); card.classList.add('selected'); check.textContent = '✓'; triggerMini(card); }
+    updateTipsUI();
+}
+
+function updateTipsUI() {
+    const count = selectedTips.length;
+    allTips.forEach((_, i) => { const card = document.getElementById(`tipCard${i}`); if (!selectedTips.includes(i)) card.classList.toggle('disabled', count >= MAX_TIPS); });
+    const fill = document.getElementById('tipsFill'), countEl = document.getElementById('tipsCount'), celebration = document.getElementById('tipsCelebration');
+    fill.style.width = (count / MAX_TIPS) * 100 + '%';
+    countEl.textContent = `${count} of ${MAX_TIPS}`;
+    fill.classList.remove('complete'); celebration.classList.remove('visible', 'complete');
+    for (let i = 0; i <= 2; i++) { const mile = document.getElementById(`mile${i}`); mile.classList.remove('active', 'gold'); if (i <= count) mile.classList.add('active'); }
+    if (count >= MAX_TIPS) { fill.classList.add('complete'); celebration.textContent = '🎯 Perfect! You\'ve selected your focus strategies.'; celebration.classList.add('visible', 'complete'); document.getElementById('mile2').classList.add('gold'); }
+    document.getElementById('toScreen4Btn').disabled = count < MAX_TIPS;
+}
+
+function goToScreen4() {
+    const ind = indicators.find(i => i.id === selectedGrowthArea);
+    const tips = selectedTips.map(i => allTips[i]);
+    sessionXP += tips.length * 10 + 20;
+    const circumference = 2 * Math.PI * 54, offset = circumference - (sessionXP / 100) * circumference;
+    document.getElementById('screen4Content').innerHTML = `
+        <div class="xp-ring-container"><div class="xp-ring">
+            <svg width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="xpGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#7B1FA2"/><stop offset="100%" style="stop-color:#CE93D8"/></linearGradient></defs>
+            <circle class="xp-ring-bg" cx="60" cy="60" r="54"/><circle class="xp-ring-fill" id="xpRingFill" cx="60" cy="60" r="54" style="--offset:${offset}"/></svg>
+            <div class="xp-ring-text"><div class="xp-ring-number">+${sessionXP}</div><div class="xp-ring-label">XP earned</div></div></div></div>
+        <div class="badge-earned"><div class="badge-icon">${ind.badge.icon}</div><div class="badge-title">${ind.badge.name}</div><div class="badge-subtitle">Badge Earned!</div></div>
+        <div class="summary-box"><h3>Your Focus This Week</h3>${tips.map(t=>`<div class="summary-item"><span class="icon">${t.icon}</span><span class="text">${t.text}</span></div>`).join('')}</div>
+        <div class="reading-reminder"><div class="title">📚 Don't forget!</div><div class="text">Encourage your students to keep reading after each session. Suggest related books, remind them about the library, or share your own excitement about reading!</div></div>
+        <div class="encouragement">${ind.encouragement}<br><br><strong>🔥 ${streak+1} week streak coming!</strong></div>`;
+    setTimeout(() => { document.getElementById('xpRingFill').classList.add('animate'); }, 300);
+    bigCelebration(); goToScreen(4);
+}
+
+function showDayBeforeReminder() {
+    const ind = indicators.find(i => i.id === selectedGrowthArea);
+    const tips = selectedTips.map(i => allTips[i]);
+    document.getElementById('screen5Content').innerHTML = `
+        <div class="sample-disclaimer"><span class="icon">📱</span><span>This is a sample push notification the teacher would receive</span></div>
+        <div class="push-notification day-before">
+            <div class="push-header">
+                <div class="push-icon">📖</div>
+                <div class="push-app">VN Read Aloud</div>
+                <div class="push-time">1 day before session</div>
+            </div>
+            <div class="push-title">Ready for tomorrow's read aloud? 📚</div>
+            <div class="push-body">Hi Ms. Lan! Your Grade 3 session is tomorrow. Here's what you're focusing on:</div>
+        </div>
+        <div class="reminder-focus">
+            <div class="reminder-area"><span class="emoji">${ind.emoji}</span><span class="text">${ind.shortName}</span></div>
+            ${tips.map(t=>`<div class="reminder-tip"><span class="icon">${t.icon}</span><span class="text">${t.text}</span></div>`).join('')}
+        </div>
+        <div class="message-bubble highlight">
+            <strong>💡 Quick prep tip:</strong> Take 2 minutes tonight to review your strategies. You've got this!
+        </div>
+        <div class="encouragement">We believe in you, Ms. Lan! 💚<br>Your students are lucky to have a teacher who keeps growing.</div>`;
+    goToScreen(5);
+}
+
+function showFollowup() {
+    const tip = allTips[selectedTips[0]]?.text.toLowerCase() || 'your focus';
+    document.getElementById('screen6Content').innerHTML = `
+        <div class="sample-disclaimer"><span class="icon">📱</span><span>This is a sample push notification the teacher would receive</span></div>
+        <div class="push-notification two-week">
+            <div class="push-header">
+                <div class="push-icon">👋</div>
+                <div class="push-app">VN Read Aloud</div>
+                <div class="push-time">2 weeks later</div>
+            </div>
+            <div class="push-title">Time for a check-in! 🌟</div>
+            <div class="push-body">Hi Ms. Lan! Two weeks ago you set a goal to work on: "${tip}"</div>
+        </div>
+        <div class="message-bubble">How did it go? Be honest—this helps us support you better.</div>
+        <div class="selection-card" onclick="selectFollowup(this,'great')"><span class="icon">🌟</span><span class="text">Tried it and noticed a difference!</span><div class="check"></div></div>
+        <div class="selection-card" onclick="selectFollowup(this,'working')"><span class="icon">💪</span><span class="text">Tried it but still working on it</span><div class="check"></div></div>
+        <div class="selection-card" onclick="selectFollowup(this,'not-yet')"><span class="icon">🔄</span><span class="text">Haven't had a chance yet</span><div class="check"></div></div>`;
+    goToScreen(6);
+}
+
+function selectFollowup(el, v) { 
+    document.querySelectorAll('#screen6Content .selection-card').forEach(c=>c.classList.remove('selected')); 
+    el.classList.add('selected'); window.followupSelection = v;
+    document.getElementById('followupBtn').disabled = false; triggerMini(el);
+}
+
+function handleFollowup() {
+    const sel = window.followupSelection;
+    let html='', title='', bonusXP=0;
+    if (sel==='great') { title='🎉 Amazing!'; bonusXP=30; html=`<div class="badge-earned"><div class="badge-icon">📈</div><div class="badge-title">Growth Achieved!</div><div class="badge-subtitle">+${bonusXP} XP bonus</div></div><div class="message-bubble highlight">Wonderful! You noticed a real difference in your teaching. That's what growth looks like!</div><div class="encouragement">Keep building on this success. You're becoming a stronger teacher every session.</div>`; bigCelebration(); }
+    else if (sel==='working') { title='💪 Keep Going!'; bonusXP=15; html=`<div class="message-bubble highlight">That's completely normal! New teaching habits take time to feel natural. The fact that you're trying is what matters most.</div><div class="encouragement">+${bonusXP} XP for persistence!<br><br>Keep practicing—it will click soon. 🌱</div>`; }
+    else { title='🔄 No Worries!'; bonusXP=10; html=`<div class="message-bubble">Life happens! Teaching is busy, and not every week goes as planned.</div><div class="encouragement">+${bonusXP} XP for checking in!<br><br>Your goal will be waiting for your next session. 💚</div>`; }
+    document.getElementById('screen7Title').textContent = title;
+    document.getElementById('screen7Content').innerHTML = html;
+    goToScreen(7);
+}
+
+function finishFlow() { alert('🎉 Great job! See you next time.'); location.reload(); }
+function goToScreen(n) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(`screen${n}`).classList.add('active'); }
+
+function triggerConfetti(btn) { const c=document.getElementById('confettiContainer'),r=btn.getBoundingClientRect(),cols=['#FFD54F','#66BB6A','#AED581','#FFF176','#81C784']; for(let i=0;i<12;i++){const d=document.createElement('div');d.style.cssText=`position:absolute;width:10px;height:10px;background:${cols[Math.floor(Math.random()*cols.length)]};left:${r.left+r.width/2}px;top:${r.top}px;border-radius:${Math.random()>0.5?'50%':'2px'}`;c.appendChild(d);const a=(Math.random()*360)*(Math.PI/180),v=40+Math.random()*60;d.animate([{opacity:1,transform:'translate(0,0)'},{opacity:0,transform:`translate(${Math.cos(a)*v}px,${Math.sin(a)*v-40}px)`}],{duration:600}).onfinish=()=>d.remove();}}
+function triggerSparkles(btn) { const c=document.getElementById('confettiContainer'),r=btn.getBoundingClientRect(),s=['🌱','💚','✨']; for(let i=0;i<4;i++){const d=document.createElement('div');d.textContent=s[Math.floor(Math.random()*s.length)];d.style.cssText=`position:absolute;font-size:18px;left:${r.left+Math.random()*r.width}px;top:${r.top+Math.random()*r.height}px`;c.appendChild(d);d.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-25px)'}],{duration:700}).onfinish=()=>d.remove();}}
+function triggerMini(el) { const c=document.getElementById('confettiContainer'),r=el.getBoundingClientRect(); for(let i=0;i<3;i++){const d=document.createElement('div');d.textContent='✨';d.style.cssText=`position:absolute;font-size:16px;left:${r.right-20}px;top:${r.top+r.height/2}px`;c.appendChild(d);d.animate([{opacity:1,transform:'translate(0,0)'},{opacity:0,transform:`translate(${10+Math.random()*20}px,${-10-Math.random()*20}px)`}],{duration:500}).onfinish=()=>d.remove();}}
+function bigCelebration() { const c=document.getElementById('confettiContainer'),cols=['#FFD54F','#66BB6A','#AED581','#FFF176','#81C784','#FF8A65','#CE93D8']; for(let i=0;i<50;i++){setTimeout(()=>{const d=document.createElement('div');d.style.cssText=`position:absolute;width:${8+Math.random()*8}px;height:${8+Math.random()*8}px;background:${cols[Math.floor(Math.random()*cols.length)]};left:${Math.random()*window.innerWidth}px;top:-20px;border-radius:${Math.random()>0.5?'50%':'2px'}`;c.appendChild(d);d.animate([{transform:'translateY(0)',opacity:1},{transform:`translateY(${window.innerHeight+50}px)`,opacity:0.7}],{duration:2000+Math.random()*1000}).onfinish=()=>d.remove();},i*30);}}
+
+init();
+</script>
+</body>
+</html>
